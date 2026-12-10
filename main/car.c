@@ -33,6 +33,22 @@ static void update_motors(const gamepad_state_t *gamepad)
     }
 }
 
+/* In low power the servo is released; it is driven again when we leave that state. */
+static void update_power(bool low_power)
+{
+    static bool released;
+
+    if (low_power == released) {
+        return;
+    }
+    released = low_power;
+    if (low_power) {
+        steering_release();
+    } else {
+        steering_set(0);
+    }
+}
+
 static void car_task(void *arg)
 {
     TickType_t wake = xTaskGetTickCount();
@@ -44,6 +60,7 @@ static void car_task(void *arg)
         n = (n + 1) % UPDATE_HZ;
         vTaskDelayUntil(&wake, period);
 
+        update_power(controller_get_state() == CONTROLLER_LOW_POWER);
         gamepad_state_t gamepad = controller_get_gamepad();
         update_motors(&gamepad);
     }

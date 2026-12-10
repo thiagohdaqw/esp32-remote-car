@@ -50,3 +50,8 @@ void steering_set(int position)
     ESP_ERROR_CHECK(ledc_set_duty(MODE, CHANNEL, duty_for(position)));
     ESP_ERROR_CHECK(ledc_update_duty(MODE, CHANNEL));
 }
+
+void steering_release(void)
+{
+    ESP_ERROR_CHECK(ledc_stop(MODE, CHANNEL, 0));
+}
