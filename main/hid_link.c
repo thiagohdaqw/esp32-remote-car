@@ -38,7 +38,12 @@ static void hidh_cb(void *arg, esp_event_base_t base, int32_t id, void *event_da
             if (APP_DEBUG) {
                 esp_hidh_dev_dump(param->open.dev, stdout);
             }
-            input_reset();  /* before anyone can read it as connected */
+            gamepad_type_t type = gamepad_identify(esp_hidh_dev_vendor_id_get(param->open.dev),
+                                                   esp_hidh_dev_product_id_get(param->open.dev));
+            if (type == GAMEPAD_TYPE_UNKNOWN) {
+                ESP_LOGW(TAG, "Unsupported controller model: its input cannot be decoded");
+            }
+            input_reset(type);  /* before anyone can read it as connected */
             s_events.opened();
         }
         break;

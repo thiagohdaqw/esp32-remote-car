@@ -1,12 +1,16 @@
 /*
- * Input reports (all values little endian):
+ * Input reports (multi-byte values little endian):
  *
- * Xbox Wireless Controller (045e:02e0)
+ * Xbox Wireless Controller
  *   id 1: [0..7] LX, LY, RX, RY  [8..11] LT, RT (0..1023)  [12] D-pad  [13..14] buttons
  *   id 2: [0] bit 0 is the Xbox button
  *
- * Switch Pro Controller (057e:2009)
+ * Switch Pro Controller
  *   id 0x3F: [0..1] buttons  [2] D-pad  [3..10] LX, LY, RX, RY
+ *
+ * DualShock 4, in the mode it starts in over Bluetooth
+ *   id 1: [0..3] LX, LY, RX, RY (8-bit)  [4] D-pad and face buttons  [5..6] buttons
+ *         [7..8] L2, R2 (0..255)
  */
 
 #include <stdio.h>
@@ -31,14 +35,20 @@ static int read_u16(const uint8_t *data)
     return data[0] | (data[1] << 8);
 }
 
-static int axis_percent(const uint8_t *data)
+/* `value` is relative to the stick's center, where `max` is full travel */
+static int stick_percent(int value, int max)
 {
-    int percent = (read_u16(data) - 0x8000) * 100 / 0x7FFF;
+    int percent = value * 100 / max;
 
     if (percent < -100) {
         percent = -100;
     }
     return (percent > -DEADZONE && percent < DEADZONE) ? 0 : percent;
+}
+
+static int axis_percent(const uint8_t *data)
+{
+    return stick_percent(read_u16(data) - 0x8000, 0x7FFF);
 }
 
 /* Both formats send LX, LY, RX, RY in this order, counting Y downwards */
@@ -81,14 +91,59 @@ static void parse_switch(const uint8_t *data, gamepad_state_t *state)
     }
 }
 
-bool gamepad_parse(uint8_t report_id, const uint8_t *data, size_t len, gamepad_state_t *state)
+static void parse_ps4(const uint8_t *data, gamepad_state_t *state)
 {
-    if (report_id == 1 && len == 15) {
+    state->lx = stick_percent(data[0] - 128, 127);
+    state->ly = -stick_percent(data[1] - 128, 127);
+    state->rx = stick_percent(data[2] - 128, 127);
+    state->ry = -stick_percent(data[3] - 128, 127);
+    state->lt = data[7] * 100 / 255;
+    state->rt = data[8] * 100 / 255;
+
+    uint32_t buttons = 0;
+    buttons |= (data[4] & 0x20) ? GAMEPAD_A : 0;     /* cross */
+    buttons |= (data[4] & 0x40) ? GAMEPAD_B : 0;     /* circle */
+    buttons |= (data[4] & 0x10) ? GAMEPAD_X : 0;     /* square */
+    buttons |= (data[4] & 0x80) ? GAMEPAD_Y : 0;     /* triangle */
+    buttons |= (data[5] & 0x01) ? GAMEPAD_LB : 0;
+    buttons |= (data[5] & 0x02) ? GAMEPAD_RB : 0;
+    buttons |= (data[5] & 0x10) ? GAMEPAD_VIEW : 0;  /* share */
+    buttons |= (data[5] & 0x20) ? GAMEPAD_MENU : 0;  /* options */
+    buttons |= (data[5] & 0x40) ? GAMEPAD_LS : 0;
+    buttons |= (data[5] & 0x80) ? GAMEPAD_RS : 0;
+    buttons |= (data[6] & 0x01) ? GAMEPAD_HOME : 0;  /* PS; the other bits are a counter */
+    /* D-pad: 0 is up, above 7 is released */
+    if ((data[4] & 0x0F) < 8) {
+        buttons |= DPAD[data[4] & 0x0F];
+    }
+    state->buttons = buttons;
+    state->unknown = 0;
+}
+
+gamepad_type_t gamepad_identify(uint16_t vendor_id, uint16_t product_id)
+{
+    if (vendor_id == 0x045e && product_id == 0x02e0) {
+        return GAMEPAD_TYPE_XBOX;
+    }
+    if (vendor_id == 0x057e && product_id == 0x2009) {
+        return GAMEPAD_TYPE_SWITCH;
+    }
+    if (vendor_id == 0x054c && (product_id == 0x05c4 || product_id == 0x09cc)) {
+        return GAMEPAD_TYPE_PS4;
+    }
+    return GAMEPAD_TYPE_UNKNOWN;
+}
+
+bool gamepad_parse(gamepad_type_t type, uint8_t report_id, const uint8_t *data, size_t len, gamepad_state_t *state)
+{
+    if (type == GAMEPAD_TYPE_XBOX && report_id == 1 && len == 15) {
         parse_xbox(data, state);
-    } else if (report_id == 2 && len == 1) {
+    } else if (type == GAMEPAD_TYPE_XBOX && report_id == 2 && len == 1) {
         state->buttons = (state->buttons & ~GAMEPAD_HOME) | ((data[0] & 1) ? GAMEPAD_HOME : 0);
-    } else if (report_id == 0x3F && len == 11) {
+    } else if (type == GAMEPAD_TYPE_SWITCH && report_id == 0x3F && len == 11) {
         parse_switch(data, state);
+    } else if (type == GAMEPAD_TYPE_PS4 && report_id == 1 && len >= 9) {
+        parse_ps4(data, state);
     } else {
         return false;
     }

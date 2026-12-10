@@ -24,20 +24,31 @@ typedef enum {
     GAMEPAD_RIGHT = 1 << 15,
 } gamepad_button_t;
 
+/* Controller models whose reports can be decoded */
+typedef enum {
+    GAMEPAD_TYPE_UNKNOWN,
+    GAMEPAD_TYPE_XBOX,    /* Xbox Wireless Controller */
+    GAMEPAD_TYPE_SWITCH,  /* Switch Pro Controller */
+    GAMEPAD_TYPE_PS4,     /* DualShock 4 */
+} gamepad_type_t;
+
 typedef struct {
     uint32_t buttons;  /* gamepad_button_t bits */
     int lx, ly;        /* sticks: -100..100, positive is right and up */
     int rx, ry;
-    int lt, rt;        /* triggers: 0..100, only 0 or 100 in Switch mode */
+    int lt, rt;        /* triggers: 0..100, only 0 or 100 on a Switch controller */
     uint8_t unknown;   /* button bits with no known meaning */
 } gamepad_state_t;
 
+/* The type for a device's USB vendor and product ids */
+gamepad_type_t gamepad_identify(uint16_t vendor_id, uint16_t product_id);
+
 /*
  * Applies an input report to `state`, which must hold the previous state (or
- * zeros): some reports carry only part of it. Understands Xbox Wireless and
- * Switch Pro controllers. Returns false, leaving `state` alone, for other reports.
+ * zeros): some reports carry only part of it. Returns false, leaving `state`
+ * alone, for reports it does not understand.
  */
-bool gamepad_parse(uint8_t report_id, const uint8_t *data, size_t len, gamepad_state_t *state);
+bool gamepad_parse(gamepad_type_t type, uint8_t report_id, const uint8_t *data, size_t len, gamepad_state_t *state);
 
 bool gamepad_equal(const gamepad_state_t *a, const gamepad_state_t *b);
 

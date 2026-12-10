@@ -11,6 +11,7 @@ static const char *TAG = "input";
 
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static gamepad_state_t s_gamepad;  /* guarded by s_lock */
+static gamepad_type_t s_type;
 
 /* Last value of the reports we cannot decode, which are printed as raw bytes */
 static struct {
@@ -35,8 +36,9 @@ gamepad_state_t input_get(void)
     return gamepad;
 }
 
-void input_reset(void)
+void input_reset(gamepad_type_t type)
 {
+    s_type = type;
     memset(s_reports, 0, sizeof(s_reports));
     save_gamepad(&(gamepad_state_t){0});
 }
@@ -66,7 +68,7 @@ void input_report(const char *usage, uint8_t report_id, const uint8_t *data, siz
 {
     gamepad_state_t state = s_gamepad;  /* only this task writes it */
 
-    if (gamepad_parse(report_id, data, len, &state)) {
+    if (gamepad_parse(s_type, report_id, data, len, &state)) {
         if (!gamepad_equal(&state, &s_gamepad)) {
             save_gamepad(&state);
             if (APP_DEBUG) {
