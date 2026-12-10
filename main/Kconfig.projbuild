@@ -11,7 +11,13 @@ menu "Game controller"
         string "Bluetooth address of the controller"
         default "98:B6:EA:CF:CA:00"
         help
-            Only this device is connected to. Format: XX:XX:XX:XX:XX:XX
+            This controller has priority. Format: XX:XX:XX:XX:XX:XX
+
+    config CONTROLLER_ACCEPT_OTHERS
+        bool "Use another supported controller when that one is not found"
+        default y
+        help
+            Any supported gamepad in pairing mode nearby can then drive the car.
 
     config CONTROLLER_LOW_POWER_AFTER_S
         int "Enter low power after this long without a controller (seconds)"

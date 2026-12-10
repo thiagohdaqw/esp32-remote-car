@@ -26,7 +26,8 @@ Power the servo from 5 V, not from the ESP32's 3.3 V pin.
 
 ## Getting started
 
-1. Set the Bluetooth address of your controller: `idf.py menuconfig` → **Game controller**.
+1. Set the Bluetooth address of your main controller: `idf.py menuconfig` → **Game controller**.
+   It has priority; without it, another supported gamepad in pairing mode is used.
 2. Build, flash and watch the serial output: `idf.py flash monitor`.
    States and input are printed only with **Debug mode** on in `menuconfig`.
    Leave the monitor with `Ctrl+]`.
@@ -73,6 +74,7 @@ All in `idf.py menuconfig`.
 |-----------------|----------------------------------------|---------------------|
 | (top level)     | Debug mode: print states and input     | off                 |
 | Game controller | Bluetooth address                      | `98:B6:EA:CF:CA:00` |
+| Game controller | Use other supported controllers        | on                  |
 | Game controller | Time before low power                  | 180 s               |
 | Game controller | First / longest wait in low power      | 30 s / 600 s        |
 | Car             | Speed / forward / reverse pins         | 33 / 18 / 19        |

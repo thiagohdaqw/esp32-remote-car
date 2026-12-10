@@ -10,7 +10,12 @@ void bluetooth_init(void);
 void bluetooth_allow_connections(void);
 
 /*
- * Searches for one address. Blocks until the device is seen or the inquiry ends
- * (about 5 s). The radio is no longer searching on return.
+ * Searches for `preferred`, blocking until it is seen or the inquiry ends (about
+ * 5 s). If it is not seen and `accept_other` is set, settles for the first other
+ * gamepad that answered. Returns the address to connect to in `found`. The radio
+ * is no longer searching on return.
  */
-bool bluetooth_find(const esp_bd_addr_t address);
+bool bluetooth_find(const esp_bd_addr_t preferred, bool accept_other, esp_bd_addr_t found);
+
+/* Stops offering this device as the "other gamepad", e.g. an unsupported model. */
+void bluetooth_ignore(const esp_bd_addr_t address);

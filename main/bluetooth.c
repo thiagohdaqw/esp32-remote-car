@@ -19,10 +19,29 @@ static const char *TAG = "bluetooth";
 static SemaphoreHandle_t s_scan_event;
 static esp_bd_addr_t s_target;
 static volatile bool s_found;
+static esp_bd_addr_t s_other;     /* first gamepad seen that is not s_target */
+static volatile bool s_has_other;
+static esp_bd_addr_t s_ignored;
+static bool s_has_ignored;
 
 static bool is_new_match(const uint8_t *address)
 {
     return !s_found && memcmp(address, s_target, sizeof(esp_bd_addr_t)) == 0;
+}
+
+/* Whether the device describes itself as a joystick or gamepad */
+static bool is_gamepad(const esp_bt_gap_cb_param_t *param)
+{
+    for (int i = 0; i < param->disc_res.num_prop; i++) {
+        const esp_bt_gap_dev_prop_t *prop = &param->disc_res.prop[i];
+        if (prop->type == ESP_BT_GAP_DEV_PROP_COD) {
+            uint32_t cod = *(uint32_t *)prop->val;
+            uint32_t kind = esp_bt_gap_get_cod_minor_dev(cod) & 0x0F;
+            return esp_bt_gap_get_cod_major_dev(cod) == ESP_BT_COD_MAJOR_DEV_PERIPHERAL &&
+                   (kind == 1 || kind == 2);
+        }
+    }
+    return false;
 }
 
 static void classic_gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *param)
@@ -32,6 +51,10 @@ static void classic_gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *p
         if (is_new_match(param->disc_res.bda)) {
             s_found = true;
             esp_bt_gap_cancel_discovery();
+        } else if (!s_has_other && is_gamepad(param) &&
+                   !(s_has_ignored && memcmp(param->disc_res.bda, s_ignored, sizeof(s_ignored)) == 0)) {
+            memcpy(s_other, param->disc_res.bda, sizeof(s_other));
+            s_has_other = true;  /* keep searching: the preferred one may still answer */
         }
         break;
     case ESP_BT_GAP_DISC_STATE_CHANGED_EVT:
@@ -94,10 +117,17 @@ void bluetooth_allow_connections(void)
     ESP_ERROR_CHECK(esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_NON_DISCOVERABLE));
 }
 
-bool bluetooth_find(const esp_bd_addr_t address)
+void bluetooth_ignore(const esp_bd_addr_t address)
 {
-    memcpy(s_target, address, sizeof(s_target));
+    memcpy(s_ignored, address, sizeof(s_ignored));
+    s_has_ignored = true;
+}
+
+bool bluetooth_find(const esp_bd_addr_t preferred, bool accept_other, esp_bd_addr_t found)
+{
+    memcpy(s_target, preferred, sizeof(s_target));
     s_found = false;
+    s_has_other = false;
 
     xSemaphoreTake(s_scan_event, 0);  /* drop any stale event */
     esp_err_t err = esp_bt_gap_start_discovery(ESP_BT_INQ_MODE_GENERAL_INQUIRY, INQUIRY_LEN, 0);
@@ -106,5 +136,13 @@ bool bluetooth_find(const esp_bd_addr_t address)
         return false;
     }
     xSemaphoreTake(s_scan_event, SCAN_TIMEOUT);
-    return s_found;
+
+    if (s_found) {
+        memcpy(found, s_target, sizeof(s_target));
+    } else if (accept_other && s_has_other) {
+        memcpy(found, s_other, sizeof(s_other));
+    } else {
+        return false;
+    }
+    return true;
 }

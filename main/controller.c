@@ -27,6 +27,11 @@
 #define BACKOFF_MIN      pdMS_TO_TICKS(CONFIG_CONTROLLER_LOW_POWER_SCAN_MIN_S * 1000)
 #define BACKOFF_MAX      pdMS_TO_TICKS(CONFIG_CONTROLLER_LOW_POWER_SCAN_MAX_S * 1000)
 #define CONNECT_TIMEOUT  pdMS_TO_TICKS(30000)
+#ifdef CONFIG_CONTROLLER_ACCEPT_OTHERS
+#define ACCEPT_OTHERS    true
+#else
+#define ACCEPT_OTHERS    false
+#endif
 
 static const char *TAG = "controller";
 
@@ -139,7 +144,8 @@ static void on_closed(void)
 static void scan_and_connect(controller_state_t from)
 {
     ESP_LOGD(TAG, "Looking for the controller " ESP_BD_ADDR_STR, ESP_BD_ADDR_HEX(s_address));
-    if (!bluetooth_find(s_address)) {
+    esp_bd_addr_t found;
+    if (!bluetooth_find(s_address, ACCEPT_OTHERS, found)) {
         ESP_LOGD(TAG, "Controller not found. Is it in pairing mode?");
         return;
     }
@@ -147,9 +153,9 @@ static void scan_and_connect(controller_state_t from)
     if (!transition(from, CONTROLLER_CONNECTING)) {
         return;
     }
-    ESP_LOGD(TAG, "Found it, pairing");
+    ESP_LOGD(TAG, "Found " ESP_BD_ADDR_STR ", pairing", ESP_BD_ADDR_HEX(found));
 
-    if (!hid_link_connect()) {
+    if (!hid_link_connect(found)) {
         transition(CONTROLLER_CONNECTING, CONTROLLER_WAITING_CONNECTION);
     }
 }
@@ -210,7 +216,7 @@ void controller_start(void)
         .open_failed = on_open_failed,
         .closed = on_closed,
     };
-    hid_link_init(s_address, &events);
+    hid_link_init(s_address, ACCEPT_OTHERS, &events);
 
     s_idle_since = xTaskGetTickCount();
 
