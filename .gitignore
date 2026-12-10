@@ -1,0 +1,18 @@
+# Build output
+build/
+
+# Generated from sdkconfig.defaults
+sdkconfig
+sdkconfig.old
+
+# Downloaded by the IDF component manager
+managed_components/
+
+# Left behind by running cmake in the project root
+CMakeCache.txt
+CMakeFiles/
+
+# Editors
+.cache/
+.vscode/
+*.swp
