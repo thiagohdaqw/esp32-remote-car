@@ -41,4 +41,7 @@ bool gamepad_parse(uint8_t report_id, const uint8_t *data, size_t len, gamepad_s
 
 bool gamepad_equal(const gamepad_state_t *a, const gamepad_state_t *b);
 
-void gamepad_print(const gamepad_state_t *state);
+#define GAMEPAD_TEXT_LEN  200
+
+/* Describes the state in one line, for logging. */
+void gamepad_format(const gamepad_state_t *state, char *text, size_t size);

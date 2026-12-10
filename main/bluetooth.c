@@ -2,10 +2,10 @@
  * Bluetooth stack setup, pairing and scanning.
  */
 
+#include "app_log.h"
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
-#include "esp_log.h"
 #include "esp_bt.h"
 #include "esp_bt_main.h"
 #include "esp_gap_bt_api.h"
@@ -49,9 +49,11 @@ static void classic_gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *p
         break;
     }
     case ESP_BT_GAP_AUTH_CMPL_EVT:
-        ESP_LOGI(TAG, "Classic pairing %s (status %d)",
-                 param->auth_cmpl.stat == ESP_BT_STATUS_SUCCESS ? "succeeded" : "failed",
-                 param->auth_cmpl.stat);
+        if (param->auth_cmpl.stat == ESP_BT_STATUS_SUCCESS) {
+            ESP_LOGD(TAG, "Pairing succeeded");
+        } else {
+            ESP_LOGW(TAG, "Pairing failed (status %d)", param->auth_cmpl.stat);
+        }
         break;
     default:
         break;

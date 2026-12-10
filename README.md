@@ -26,6 +26,7 @@ Power the servo from 5 V, not from the ESP32's 3.3 V pin.
 
 1. Set the Bluetooth address of your controller: `idf.py menuconfig` → **Game controller**.
 2. Build, flash and watch the serial output: `idf.py flash monitor`.
+   States and input are printed only with **Debug mode** on in `menuconfig`.
    Leave the monitor with `Ctrl+]`.
 3. Put the controller in pairing mode. It must not be connected to another device.
 
@@ -44,7 +45,7 @@ files there that break the build.
 
 Both triggers are proportional, and pressing both cancels them out. The motors are
 updated 30 times per second, only when a value changes. Every change of the
-controller input is also printed to the serial console.
+controller input is printed to the serial console in debug mode.
 
 ## States
 
@@ -67,6 +68,7 @@ All in `idf.py menuconfig`.
 
 | Menu            | Setting                                | Default             |
 |-----------------|----------------------------------------|---------------------|
+| (top level)     | Debug mode: print states and input     | off                 |
 | Game controller | Bluetooth address                      | `98:B6:EA:CF:CA:00` |
 | Game controller | Time before low power                  | 180 s               |
 | Game controller | First / longest wait in low power      | 30 s / 600 s        |

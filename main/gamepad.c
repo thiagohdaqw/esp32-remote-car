@@ -103,17 +103,20 @@ bool gamepad_equal(const gamepad_state_t *a, const gamepad_state_t *b)
            a->lt == b->lt && a->rt == b->rt;
 }
 
-void gamepad_print(const gamepad_state_t *state)
+void gamepad_format(const gamepad_state_t *state, char *text, size_t size)
 {
-    printf("[input] left x %4d y %4d | right x %4d y %4d | LT %3d RT %3d | buttons:",
-           state->lx, state->ly, state->rx, state->ry, state->lt, state->rt);
-    for (size_t i = 0; i < sizeof(BUTTON_NAMES) / sizeof(BUTTON_NAMES[0]); i++) {
+    int len = snprintf(text, size, "left x %4d y %4d | right x %4d y %4d | LT %3d RT %3d | buttons:",
+                       state->lx, state->ly, state->rx, state->ry, state->lt, state->rt);
+
+    for (size_t i = 0; i < sizeof(BUTTON_NAMES) / sizeof(BUTTON_NAMES[0]) && len < (int)size; i++) {
         if (state->buttons & (1u << i)) {
-            printf(" %s", BUTTON_NAMES[i]);
+            len += snprintf(text + len, size - len, " %s", BUTTON_NAMES[i]);
         }
     }
-    if (state->unknown) {
-        printf(" unknown 0x%02x", state->unknown);
+    if (state->unknown && len < (int)size) {
+        len += snprintf(text + len, size - len, " unknown 0x%02x", state->unknown);
     }
-    printf("%s\n", state->buttons || state->unknown ? "" : " -");
+    if (!state->buttons && !state->unknown && len < (int)size) {
+        snprintf(text + len, size - len, " -");
+    }
 }

@@ -2,9 +2,9 @@
  * HID connection to the controller.
  */
 
+#include "app_log.h"
 #include <stdio.h>
 #include <string.h>
-#include "esp_log.h"
 #include "esp_hidh.h"
 #include "hid_link.h"
 #include "input.h"
@@ -34,8 +34,10 @@ static void hidh_cb(void *arg, esp_event_base_t base, int32_t id, void *event_da
             esp_hidh_dev_close(param->open.dev);
         } else {
             const char *name = esp_hidh_dev_name_get(param->open.dev);
-            printf("Connected to %s\n", name ? name : "(unknown)");
-            esp_hidh_dev_dump(param->open.dev, stdout);
+            ESP_LOGD(TAG, "Connected to %s", name ? name : "(unknown)");
+            if (APP_DEBUG) {
+                esp_hidh_dev_dump(param->open.dev, stdout);
+            }
             input_reset();  /* before anyone can read it as connected */
             s_events.opened();
         }
@@ -47,7 +49,7 @@ static void hidh_cb(void *arg, esp_event_base_t base, int32_t id, void *event_da
         }
         break;
     case ESP_HIDH_BATTERY_EVENT:
-        printf("[battery] %d%%\n", param->battery.level);
+        ESP_LOGD(TAG, "Battery: %d%%", param->battery.level);
         break;
     case ESP_HIDH_CLOSE_EVENT:
         if (is_our_controller(param->close.dev)) {

@@ -10,13 +10,13 @@
  * A paired controller can also connect by itself from any of the waiting states.
  */
 
+#include "app_log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "esp_log.h"
 #include "bluetooth.h"
 #include "controller.h"
 #include "hid_link.h"
@@ -50,7 +50,7 @@ static const char *state_name(controller_state_t state)
 
 static void announce_state(controller_state_t state)
 {
-    printf("[state] %s\n", state_name(state));
+    ESP_LOGD(TAG, "State: %s", state_name(state));
     xTaskNotifyGive(s_task);
 }
 
@@ -138,16 +138,16 @@ static void on_closed(void)
 /* `from` is the waiting state we are scanning in */
 static void scan_and_connect(controller_state_t from)
 {
-    printf("Looking for the controller " ESP_BD_ADDR_STR "...\n", ESP_BD_ADDR_HEX(s_address));
+    ESP_LOGD(TAG, "Looking for the controller " ESP_BD_ADDR_STR, ESP_BD_ADDR_HEX(s_address));
     if (!bluetooth_find(s_address)) {
-        printf("Controller not found. Is it in pairing mode?\n");
+        ESP_LOGD(TAG, "Controller not found. Is it in pairing mode?");
         return;
     }
     /* It may have connected by itself while we were scanning */
     if (!transition(from, CONTROLLER_CONNECTING)) {
         return;
     }
-    printf("Found it, pairing...\n");
+    ESP_LOGD(TAG, "Found it, pairing");
 
     if (!hid_link_connect()) {
         transition(CONTROLLER_CONNECTING, CONTROLLER_WAITING_CONNECTION);
@@ -159,7 +159,7 @@ static void controller_task(void *arg)
     TickType_t last_scan = xTaskGetTickCount() - SCAN_PERIOD;
     TickType_t backoff = BACKOFF_MIN;  /* wait between scans in low power */
 
-    printf("[state] %s\n", state_name(s_state));
+    ESP_LOGD(TAG, "State: %s", state_name(s_state));
     while (true) {
         controller_state_t state = controller_get_state();
 

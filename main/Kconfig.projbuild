@@ -1,3 +1,10 @@
+config APP_DEBUG
+    bool "Debug mode: print states and controller input to the console"
+    default n
+    help
+        Warnings and errors are always printed. Printing every input change
+        slows down the response to the controller.
+
 menu "Game controller"
 
     config CONTROLLER_BT_ADDRESS

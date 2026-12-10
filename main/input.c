@@ -1,3 +1,4 @@
+#include "app_log.h"
 #include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
@@ -5,6 +6,8 @@
 
 #define REPORT_MAX_LEN   64
 #define REPORT_SLOTS     4
+
+static const char *TAG = "input";
 
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static gamepad_state_t s_gamepad;  /* guarded by s_lock */
@@ -66,16 +69,16 @@ void input_report(const char *usage, uint8_t report_id, const uint8_t *data, siz
     if (gamepad_parse(report_id, data, len, &state)) {
         if (!gamepad_equal(&state, &s_gamepad)) {
             save_gamepad(&state);
-            gamepad_print(&state);
+            if (APP_DEBUG) {
+                char text[GAMEPAD_TEXT_LEN];
+                gamepad_format(&state, text, sizeof(text));
+                ESP_LOGD(TAG, "%s", text);
+            }
         }
         return;
     }
-    if (!report_changed(report_id, data, len)) {
-        return;
+    if (APP_DEBUG && report_changed(report_id, data, len)) {
+        ESP_LOGD(TAG, "Unknown %s report %u:", usage, report_id);
+        ESP_LOG_BUFFER_HEX_LEVEL(TAG, data, len, ESP_LOG_DEBUG);
     }
-    printf("[raw] %-8s id %3u:", usage, report_id);
-    for (size_t i = 0; i < len; i++) {
-        printf(" %02x", data[i]);
-    }
-    printf("\n");
 }
