@@ -90,8 +90,10 @@ All in `idf.py menuconfig`.
 | File (in `main/`) | Role                                              |
 |-------------------|---------------------------------------------------|
 | `main.c`          | Startup                                           |
-| `bluetooth.c`     | Bluetooth stack, scanning and pairing             |
-| `controller.c`    | State machine and controller input                |
+| `bluetooth.c`     | Classic Bluetooth stack, search and pairing       |
+| `controller.c`    | State machine                                     |
+| `hid_link.c`      | HID connection to the controller                  |
+| `input.c`         | Latest controller input                           |
 | `gamepad.c`       | Decodes input reports into buttons and sticks     |
 | `car.c`           | Maps the input to the motors, 30 times per second |
 | `drive.c`         | Drive motor                                       |
