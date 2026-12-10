@@ -6,6 +6,23 @@ menu "Game controller"
         help
             Only this device is connected to. Format: XX:XX:XX:XX:XX:XX
 
+    config CONTROLLER_LOW_POWER_AFTER_S
+        int "Enter low power after this long without a controller (seconds)"
+        range 10 3600
+        default 180
+
+    config CONTROLLER_LOW_POWER_SCAN_MIN_S
+        int "First wait between scans in low power (seconds)"
+        range 10 3600
+        default 30
+        help
+            The wait doubles after every scan, up to the longest wait.
+
+    config CONTROLLER_LOW_POWER_SCAN_MAX_S
+        int "Longest wait between scans in low power (seconds)"
+        range 10 3600
+        default 600
+
 endmenu
 
 menu "Car"

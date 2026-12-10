@@ -2,8 +2,12 @@
  * Game controller state machine:
  *
  *   WaitingConnection --found--> Connecting --opened--> Connected
- *          ^                          |                     |
- *          +--------- failed ---------+---- disconnected ---+
+ *       |  ^                          |                     |
+ *       |  +--------- failed ---------+---- disconnected ---+
+ *       |
+ *       +--nothing for a while--> LowPower --found--> Connecting
+ *
+ * A paired controller can also connect by itself from any of the waiting states.
  */
 
 #include <stdio.h>
@@ -20,6 +24,9 @@
 #include "controller.h"
 
 #define SCAN_PERIOD      pdMS_TO_TICKS(10000)
+#define LOW_POWER_AFTER  pdMS_TO_TICKS(CONFIG_CONTROLLER_LOW_POWER_AFTER_S * 1000)
+#define BACKOFF_MIN      pdMS_TO_TICKS(CONFIG_CONTROLLER_LOW_POWER_SCAN_MIN_S * 1000)
+#define BACKOFF_MAX      pdMS_TO_TICKS(CONFIG_CONTROLLER_LOW_POWER_SCAN_MAX_S * 1000)
 #define CONNECT_TIMEOUT  pdMS_TO_TICKS(30000)
 #define REPORT_MAX_LEN   64
 #define REPORT_SLOTS     4
@@ -31,6 +38,7 @@ static esp_bd_addr_t s_address;  /* parsed from CONFIG_CONTROLLER_BT_ADDRESS */
 static portMUX_TYPE s_state_lock = portMUX_INITIALIZER_UNLOCKED;
 static controller_state_t s_state = CONTROLLER_WAITING_CONNECTION;
 static TaskHandle_t s_task;
+static TickType_t s_idle_since;  /* boot, or the last disconnection */
 
 /* Latest controller input, guarded by s_state_lock */
 static gamepad_state_t s_gamepad;
@@ -49,6 +57,7 @@ static const char *state_name(controller_state_t state)
     case CONTROLLER_WAITING_CONNECTION: return "WaitingConnection";
     case CONTROLLER_CONNECTING:         return "Connecting";
     case CONTROLLER_CONNECTED:          return "Connected";
+    case CONTROLLER_LOW_POWER:          return "LowPower";
     }
     return "?";
 }
@@ -61,8 +70,13 @@ static void announce_state(controller_state_t state)
 
 static void set_state(controller_state_t next)
 {
+    TickType_t now = xTaskGetTickCount();
+
     taskENTER_CRITICAL(&s_state_lock);
     bool changed = s_state != next;
+    if (changed && s_state == CONTROLLER_CONNECTED) {
+        s_idle_since = now;
+    }
     s_state = next;
     taskEXIT_CRITICAL(&s_state_lock);
 
@@ -104,6 +118,14 @@ static void save_gamepad(const gamepad_state_t *gamepad)
     taskENTER_CRITICAL(&s_state_lock);
     s_gamepad = *gamepad;
     taskEXIT_CRITICAL(&s_state_lock);
+}
+
+controller_state_t controller_get_state(void)
+{
+    taskENTER_CRITICAL(&s_state_lock);
+    controller_state_t state = s_state;
+    taskEXIT_CRITICAL(&s_state_lock);
+    return state;
 }
 
 static bool parse_address(const char *text, esp_bd_addr_t address)
@@ -208,7 +230,8 @@ static void hidh_cb(void *arg, esp_event_base_t base, int32_t id, void *event_da
     }
 }
 
-static void scan_and_connect(void)
+/* `from` is the waiting state we are scanning in */
+static void scan_and_connect(controller_state_t from)
 {
     bluetooth_device_t device;
 
@@ -218,7 +241,7 @@ static void scan_and_connect(void)
         return;
     }
     /* It may have connected by itself while we were scanning */
-    if (!transition(CONTROLLER_WAITING_CONNECTION, CONTROLLER_CONNECTING)) {
+    if (!transition(from, CONTROLLER_CONNECTING)) {
         return;
     }
     printf("Found it over %s, pairing...\n", device.transport == ESP_HID_TRANSPORT_BLE ? "BLE" : "Classic");
@@ -232,17 +255,29 @@ static void scan_and_connect(void)
 static void controller_task(void *arg)
 {
     TickType_t last_scan = xTaskGetTickCount() - SCAN_PERIOD;
+    TickType_t backoff = BACKOFF_MIN;  /* wait between scans in low power */
 
     printf("[state] %s\n", state_name(s_state));
     while (true) {
-        switch (s_state) {
-        case CONTROLLER_WAITING_CONNECTION: {
+        controller_state_t state = controller_get_state();
+
+        switch (state) {
+        case CONTROLLER_WAITING_CONNECTION:
+        case CONTROLLER_LOW_POWER: {
+            if (state == CONTROLLER_WAITING_CONNECTION && xTaskGetTickCount() - s_idle_since >= LOW_POWER_AFTER) {
+                transition(CONTROLLER_WAITING_CONNECTION, CONTROLLER_LOW_POWER);
+                break;
+            }
+            TickType_t period = state == CONTROLLER_LOW_POWER ? backoff : SCAN_PERIOD;
             TickType_t elapsed = xTaskGetTickCount() - last_scan;
-            if (elapsed < SCAN_PERIOD) {
-                ulTaskNotifyTake(pdTRUE, SCAN_PERIOD - elapsed);
+            if (elapsed < period) {
+                ulTaskNotifyTake(pdTRUE, period - elapsed);
             } else {
                 last_scan = xTaskGetTickCount();
-                scan_and_connect();
+                scan_and_connect(state);
+                if (state == CONTROLLER_LOW_POWER) {
+                    backoff = backoff * 2 < BACKOFF_MAX ? backoff * 2 : BACKOFF_MAX;
+                }
             }
             break;
         }
@@ -253,6 +288,7 @@ static void controller_task(void *arg)
             }
             break;
         case CONTROLLER_CONNECTED:
+            backoff = BACKOFF_MIN;
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             break;
         }
@@ -273,6 +309,8 @@ void controller_start(void)
         .event_stack_size = 4096,
     };
     ESP_ERROR_CHECK(esp_hidh_init(&config));
+
+    s_idle_since = xTaskGetTickCount();
 
     /* Create the task before accepting connections, as state changes notify it */
     BaseType_t created = xTaskCreate(controller_task, "controller", 6 * 1024, NULL, 2, &s_task);
