@@ -58,19 +58,17 @@ static void update_motors(const gamepad_state_t *gamepad)
     }
 }
 
-/* In low power the servo is released; it is driven again when we leave that state. */
-static void update_power(bool low_power)
+/* The servo is powered from the first connection until low power. */
+static void update_power(controller_state_t state)
 {
-    static bool released;
+    static bool released = true;
 
-    if (low_power == released) {
-        return;
-    }
-    released = low_power;
-    if (low_power) {
-        steering_release();
-    } else {
+    if (state == CONTROLLER_CONNECTED && released) {
+        released = false;
         steering_set(0);
+    } else if (state == CONTROLLER_LOW_POWER && !released) {
+        released = true;
+        steering_release();
     }
 }
 
@@ -85,7 +83,7 @@ static void car_task(void *arg)
         n = (n + 1) % UPDATE_HZ;
         vTaskDelayUntil(&wake, period);
 
-        update_power(controller_get_state() == CONTROLLER_LOW_POWER);
+        update_power(controller_get_state());
         gamepad_state_t gamepad = controller_get_gamepad();
         update_motors(&gamepad);
     }

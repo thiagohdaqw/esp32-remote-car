@@ -17,16 +17,24 @@
 #include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_attr.h"
 #include "bluetooth.h"
 #include "controller.h"
 #include "hid_link.h"
 #include "input.h"
+#include "power.h"
 
 #define SCAN_PERIOD      pdMS_TO_TICKS(10000)
 #define LOW_POWER_AFTER  pdMS_TO_TICKS(CONFIG_CONTROLLER_LOW_POWER_AFTER_S * 1000)
 #define BACKOFF_MIN      pdMS_TO_TICKS(CONFIG_CONTROLLER_LOW_POWER_SCAN_MIN_S * 1000)
 #define BACKOFF_MAX      pdMS_TO_TICKS(CONFIG_CONTROLLER_LOW_POWER_SCAN_MAX_S * 1000)
 #define CONNECT_TIMEOUT  pdMS_TO_TICKS(30000)
+#define AWAKE_TIME       pdMS_TO_TICKS(CONFIG_CONTROLLER_AWAKE_S * 1000)
+#ifdef CONFIG_CONTROLLER_DEEP_SLEEP
+#define DEEP_SLEEP       true
+#else
+#define DEEP_SLEEP       false
+#endif
 #ifdef CONFIG_CONTROLLER_ACCEPT_OTHERS
 #define ACCEPT_OTHERS    true
 #else
@@ -41,6 +49,10 @@ static portMUX_TYPE s_state_lock = portMUX_INITIALIZER_UNLOCKED;
 static controller_state_t s_state = CONTROLLER_WAITING_CONNECTION;
 static TaskHandle_t s_task;
 static TickType_t s_idle_since;  /* boot, or the last disconnection */
+
+/* Length of the last deep sleep, kept through it; 0 when not in a sleep cycle */
+static RTC_DATA_ATTR uint32_t s_sleep_s;
+static bool s_search_after_wake;
 
 static const char *state_name(controller_state_t state)
 {
@@ -160,6 +172,28 @@ static void scan_and_connect(controller_state_t from)
     }
 }
 
+/* One step of the LowPower state when it sleeps: search once, listen a while, sleep. */
+static void sleep_cycle(void)
+{
+    static TickType_t awake_until;
+
+    if (s_search_after_wake) {
+        s_search_after_wake = false;
+        awake_until = xTaskGetTickCount() + AWAKE_TIME;
+        scan_and_connect(CONTROLLER_LOW_POWER);
+        return;
+    }
+    int32_t left = (int32_t)(awake_until - xTaskGetTickCount());
+    if (left > 0) {
+        ulTaskNotifyTake(pdTRUE, left);
+        return;
+    }
+    uint32_t next = s_sleep_s ? s_sleep_s * 2 : CONFIG_CONTROLLER_LOW_POWER_SCAN_MIN_S;
+    s_sleep_s = next < CONFIG_CONTROLLER_LOW_POWER_SCAN_MAX_S ? next : CONFIG_CONTROLLER_LOW_POWER_SCAN_MAX_S;
+    ESP_LOGD(TAG, "Sleeping for %u s", (unsigned)s_sleep_s);
+    power_sleep(s_sleep_s);
+}
+
 static void controller_task(void *arg)
 {
     TickType_t last_scan = xTaskGetTickCount() - SCAN_PERIOD;
@@ -172,8 +206,14 @@ static void controller_task(void *arg)
         switch (state) {
         case CONTROLLER_WAITING_CONNECTION:
         case CONTROLLER_LOW_POWER: {
-            if (state == CONTROLLER_WAITING_CONNECTION && xTaskGetTickCount() - s_idle_since >= LOW_POWER_AFTER) {
+            /* After a wake, a failed connection returns to low power at once */
+            if (state == CONTROLLER_WAITING_CONNECTION &&
+                (s_sleep_s != 0 || xTaskGetTickCount() - s_idle_since >= LOW_POWER_AFTER)) {
                 transition(CONTROLLER_WAITING_CONNECTION, CONTROLLER_LOW_POWER);
+                break;
+            }
+            if (DEEP_SLEEP && state == CONTROLLER_LOW_POWER) {
+                sleep_cycle();
                 break;
             }
             TickType_t period = state == CONTROLLER_LOW_POWER ? backoff : SCAN_PERIOD;
@@ -197,6 +237,8 @@ static void controller_task(void *arg)
             break;
         case CONTROLLER_CONNECTED:
             backoff = BACKOFF_MIN;
+            s_sleep_s = 0;
+            s_search_after_wake = false;
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             break;
         }
@@ -219,6 +261,12 @@ void controller_start(void)
     hid_link_init(s_address, ACCEPT_OTHERS, &events);
 
     s_idle_since = xTaskGetTickCount();
+    if (DEEP_SLEEP && s_sleep_s != 0 && power_woke_from_timer()) {
+        s_state = CONTROLLER_LOW_POWER;
+        s_search_after_wake = true;
+    } else {
+        s_sleep_s = 0;
+    }
 
     /* Create the task before accepting connections, as state changes notify it */
     BaseType_t created = xTaskCreate(controller_task, "controller", 6 * 1024, NULL, 2, &s_task);

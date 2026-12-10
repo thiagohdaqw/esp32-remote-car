@@ -54,6 +54,11 @@ void drive_init(void)
         .duty = 0,
     };
     ESP_ERROR_CHECK(ledc_channel_config(&channel));
+
+    /* Release a hold left by drive_prepare_sleep(), now that the pins are set low */
+    ESP_ERROR_CHECK(gpio_hold_dis(CONFIG_CAR_DRIVE_PWM_GPIO));
+    ESP_ERROR_CHECK(gpio_hold_dis(CONFIG_CAR_DRIVE_FORWARD_GPIO));
+    ESP_ERROR_CHECK(gpio_hold_dis(CONFIG_CAR_DRIVE_REVERSE_GPIO));
 }
 
 void drive_set(int speed)
@@ -72,4 +77,14 @@ void drive_set(int speed)
         direction = next;
     }
     set_duty(duty_for(speed));
+}
+
+void drive_prepare_sleep(void)
+{
+    ESP_ERROR_CHECK(ledc_stop(MODE, CHANNEL, 0));
+    ESP_ERROR_CHECK(gpio_set_level(CONFIG_CAR_DRIVE_FORWARD_GPIO, 0));
+    ESP_ERROR_CHECK(gpio_set_level(CONFIG_CAR_DRIVE_REVERSE_GPIO, 0));
+    ESP_ERROR_CHECK(gpio_hold_en(CONFIG_CAR_DRIVE_PWM_GPIO));
+    ESP_ERROR_CHECK(gpio_hold_en(CONFIG_CAR_DRIVE_FORWARD_GPIO));
+    ESP_ERROR_CHECK(gpio_hold_en(CONFIG_CAR_DRIVE_REVERSE_GPIO));
 }

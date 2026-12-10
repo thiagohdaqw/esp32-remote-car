@@ -24,6 +24,21 @@ menu "Game controller"
         range 10 3600
         default 180
 
+    config CONTROLLER_DEEP_SLEEP
+        bool "Deep sleep between scans in low power"
+        default y
+        help
+            Saves much more power, but a controller cannot connect while the
+            ESP32 sleeps. Press reset to search at once.
+
+    config CONTROLLER_AWAKE_S
+        int "Time awake after each deep sleep (seconds)"
+        range 6 120
+        default 15
+        help
+            Covers the search and leaves time for a paired controller to
+            connect by itself.
+
     config CONTROLLER_LOW_POWER_SCAN_MIN_S
         int "First wait between scans in low power (seconds)"
         range 10 3600

@@ -58,11 +58,13 @@ controller input is printed to the serial console in debug mode.
 | `WaitingConnection` | Looks for the controller every 10 seconds                         |
 | `Connecting`        | Pairs, giving up after 30 seconds                                 |
 | `Connected`         | Drives the car from the controller                                |
-| `LowPower`          | After 3 minutes without a controller: looks less often, servo released |
+| `LowPower`          | After 3 minutes without a controller: servo released, deep sleep between searches |
 
-In `LowPower` the wait between scans starts at 30 seconds and doubles up to
-10 minutes. A paired controller can still connect by itself at any time. Press
-reset to search right away.
+In `LowPower` the ESP32 deep sleeps for 30 seconds, doubling up to 10 minutes,
+and stays awake for 15 seconds after each sleep. A controller cannot connect while
+it sleeps: **press reset to search right away**. The serial monitor is silent
+during sleep. With deep sleep turned off, the ESP32 stays awake, only searching
+less often, and a paired controller can connect at any time.
 
 Without a connected controller the drive motor is stopped.
 
@@ -76,6 +78,7 @@ All in `idf.py menuconfig`.
 | Game controller | Bluetooth address                      | `98:B6:EA:CF:CA:00` |
 | Game controller | Use other supported controllers        | on                  |
 | Game controller | Time before low power                  | 180 s               |
+| Game controller | Deep sleep in low power / time awake   | on / 15 s           |
 | Game controller | First / longest wait in low power      | 30 s / 600 s        |
 | Car             | Speed / forward / reverse pins         | 33 / 18 / 19        |
 | Car             | Drive PWM frequency                    | 1000 Hz             |
@@ -103,6 +106,7 @@ All in `idf.py menuconfig`.
 | `hid_link.c`      | HID connection to the controller                  |
 | `input.c`         | Latest controller input                           |
 | `gamepad.c`       | Decodes input reports into buttons and sticks     |
+| `power.c`         | Deep sleep                                        |
 | `car.c`           | Maps the input to the motors, 30 times per second |
 | `drive.c`         | Drive motor                                       |
 | `steering.c`      | Steering servo                                    |
@@ -111,4 +115,5 @@ All in `idf.py menuconfig`.
 
 - If the controller's battery dies or it goes out of range, the car can keep its
   last command for about 20 seconds, until the Bluetooth link times out.
-- `LowPower` only reduces scanning and releases the servo. The ESP32 does not sleep.
+- Deep sleep only powers down the ESP32. The H-bridge, servo and the board's own
+  regulator and USB chip keep drawing current.

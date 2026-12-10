@@ -112,6 +112,15 @@ void bluetooth_init(void)
     configure_pairing();
 }
 
+void bluetooth_shutdown(void)
+{
+    /* Best effort: sleeping powers the radio down in any case */
+    esp_bluedroid_disable();
+    esp_bluedroid_deinit();
+    esp_bt_controller_disable();
+    esp_bt_controller_deinit();
+}
+
 void bluetooth_allow_connections(void)
 {
     ESP_ERROR_CHECK(esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_NON_DISCOVERABLE));

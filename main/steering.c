@@ -1,4 +1,5 @@
 #include "sdkconfig.h"
+#include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "steering.h"
 
@@ -35,9 +36,10 @@ void steering_init(void)
         .channel = CHANNEL,
         .timer_sel = TIMER,
         .gpio_num = CONFIG_CAR_STEERING_GPIO,
-        .duty = duty_for(0),
+        .duty = 0,
     };
     ESP_ERROR_CHECK(ledc_channel_config(&channel));
+    ESP_ERROR_CHECK(gpio_hold_dis(CONFIG_CAR_STEERING_GPIO));
 }
 
 void steering_set(int position)
@@ -54,4 +56,10 @@ void steering_set(int position)
 void steering_release(void)
 {
     ESP_ERROR_CHECK(ledc_stop(MODE, CHANNEL, 0));
+}
+
+void steering_prepare_sleep(void)
+{
+    steering_release();
+    ESP_ERROR_CHECK(gpio_hold_en(CONFIG_CAR_STEERING_GPIO));
 }

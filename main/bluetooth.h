@@ -6,6 +6,9 @@
 /* Starts the controller and Bluedroid for Classic Bluetooth. NVS must already be initialized. */
 void bluetooth_init(void);
 
+/* Turns Bluetooth off, as required before sleeping. */
+void bluetooth_shutdown(void);
+
 /* Accepts connections started by the remote side, such as a paired controller reconnecting. */
 void bluetooth_allow_connections(void);
 
