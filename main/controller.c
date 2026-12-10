@@ -7,7 +7,9 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
@@ -25,7 +27,7 @@
 
 static const char *TAG = "controller";
 
-static esp_bd_addr_t s_address = {0x98, 0xb6, 0xe9, 0xcf, 0xca, 0x00};
+static esp_bd_addr_t s_address;  /* parsed from CONFIG_CONTROLLER_BT_ADDRESS */
 
 static portMUX_TYPE s_state_lock = portMUX_INITIALIZER_UNLOCKED;
 static controller_state_t s_state = CONTROLLER_WAITING_CONNECTION;
@@ -84,6 +86,21 @@ static bool transition(controller_state_t from, controller_state_t to)
         announce_state(to);
     }
     return ok;
+}
+
+static bool parse_address(const char *text, esp_bd_addr_t address)
+{
+    unsigned int b[6];
+    int end = 0;
+
+    if (sscanf(text, "%2x:%2x:%2x:%2x:%2x:%2x%n", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5], &end) != 6 ||
+        text[end] != '\0') {
+        return false;
+    }
+    for (int i = 0; i < 6; i++) {
+        address[i] = b[i];
+    }
+    return true;
 }
 
 static bool is_our_controller(esp_hidh_dev_t *dev)
@@ -177,7 +194,7 @@ static void scan_and_connect(void)
 {
     bluetooth_device_t device;
 
-    printf("Looking for the controller...\n");
+    printf("Looking for the controller " ESP_BD_ADDR_STR "...\n", ESP_BD_ADDR_HEX(s_address));
     if (!bluetooth_find(s_address, &device)) {
         printf("Controller not found. Is it in pairing mode?\n");
         return;
@@ -226,6 +243,12 @@ static void controller_task(void *arg)
 
 void controller_start(void)
 {
+    if (!parse_address(CONFIG_CONTROLLER_BT_ADDRESS, s_address)) {
+        ESP_LOGE(TAG, "Invalid controller address \"%s\", fix it with idf.py menuconfig",
+                 CONFIG_CONTROLLER_BT_ADDRESS);
+        abort();
+    }
+
     ESP_ERROR_CHECK(esp_ble_gattc_register_callback(esp_hidh_gattc_event_handler));
     esp_hidh_config_t config = {
         .callback = hidh_cb,

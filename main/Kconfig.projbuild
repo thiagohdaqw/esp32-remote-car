@@ -1,0 +1,9 @@
+menu "Game controller"
+
+    config CONTROLLER_BT_ADDRESS
+        string "Bluetooth address of the controller"
+        default "98:B6:EA:CF:CA:00"
+        help
+            Only this device is connected to. Format: XX:XX:XX:XX:XX:XX
+
+endmenu
