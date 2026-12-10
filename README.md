@@ -43,7 +43,8 @@ files there that break the build.
 | LT                     | Drive backward  |
 | Right stick left/right | Steer           |
 
-Both triggers are proportional, and pressing both cancels them out. The motors are
+Both triggers are proportional, and pressing both cancels them out. Speeding up
+is ramped, while slowing down and stopping are immediate. The motors are
 updated 30 times per second, only when a value changes. Every change of the
 controller input is printed to the serial console in debug mode.
 
@@ -75,6 +76,7 @@ All in `idf.py menuconfig`.
 | Car             | Speed / forward / reverse pins         | 33 / 18 / 19        |
 | Car             | Drive PWM frequency                    | 1000 Hz             |
 | Car             | Drive minimum PWM                      | 30 %                |
+| Car             | Acceleration ramp, 0 to full speed     | 500 ms              |
 | Car             | Servo pin                              | 25                  |
 | Car             | Servo pulse at full left / right       | 500 / 2500 µs       |
 

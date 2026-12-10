@@ -64,6 +64,14 @@ menu "Car"
             Lowest duty cycle sent while moving, as the motor stalls below it.
             The trigger travel is spread from this value up to 100%.
 
+    config CAR_DRIVE_RAMP_MS
+        int "Acceleration ramp: time from stopped to full speed (ms)"
+        range 0 10000
+        default 500
+        help
+            Only speeding up is limited; slowing down and stopping are
+            immediate. 0 disables the ramp.
+
     config CAR_STEERING_GPIO
         int "Steering servo signal pin"
         range 0 33

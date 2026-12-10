@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_err.h"
@@ -10,6 +11,29 @@
 #define UPDATE_HZ  30
 #define MIN_SPEED  5  /* percent; ignores a trigger that does not rest at zero */
 
+/* Most the speed may grow in one update, rounded up so it is never zero */
+#if CONFIG_CAR_DRIVE_RAMP_MS > 0
+#define RAMP_STEP  ((100 * 1000 + CONFIG_CAR_DRIVE_RAMP_MS * UPDATE_HZ - 1) / (CONFIG_CAR_DRIVE_RAMP_MS * UPDATE_HZ))
+#else
+#define RAMP_STEP  100
+#endif
+
+/* The next speed on the way from `speed` to `target` */
+static int ramp(int speed, int target)
+{
+    if (speed * target < 0) {
+        return 0;  /* reversing: stop first */
+    }
+    if (abs(target) <= abs(speed)) {
+        return target;  /* slowing down is never delayed */
+    }
+    int next = abs(speed) + RAMP_STEP;
+    if (next > abs(target)) {
+        next = abs(target);
+    }
+    return target > 0 ? next : -next;
+}
+
 /*
  * Reports arrive far faster than the motors need, so they are sampled here and a
  * motor is only commanded when its value changes.
@@ -19,10 +43,11 @@ static void update_motors(const gamepad_state_t *gamepad)
     static int speed, position;  /* what the motors were last told */
 
     /* Pressing both triggers cancels them out */
-    int new_speed = gamepad->rt - gamepad->lt;
-    if (abs(new_speed) < MIN_SPEED) {
-        new_speed = 0;
+    int target = gamepad->rt - gamepad->lt;
+    if (abs(target) < MIN_SPEED) {
+        target = 0;
     }
+    int new_speed = ramp(speed, target);
     if (new_speed != speed) {
         speed = new_speed;
         drive_set(speed);
