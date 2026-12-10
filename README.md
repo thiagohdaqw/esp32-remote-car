@@ -1,53 +1,104 @@
-| Supported Targets | ESP32 | ESP32-C2 | ESP32-C3 | ESP32-C5 | ESP32-C6 | ESP32-C61 | ESP32-H2 | ESP32-H21 | ESP32-H4 | ESP32-P4 | ESP32-S2 | ESP32-S3 | ESP32-S31 | Linux |
-| ----------------- | ----- | -------- | -------- | -------- | -------- | --------- | -------- | --------- | -------- | -------- | -------- | -------- | --------- | ----- |
+# ESP32 remote control car
 
-# Hello World Example
+Drives a small car from a Bluetooth game controller. A servo steers, and a DC motor
+on an H-bridge moves the car forward and backward.
 
-Starts a FreeRTOS task to print "Hello World".
+## Hardware
 
-(See the README.md file in the upper level 'examples' directory for more information about examples.)
+- ESP32 board (ESP-IDF v6.1.1)
+- Xbox Wireless Controller. A Switch Pro Controller report format is also decoded.
+- Steering servo, 180 degrees
+- DC motor with an H-bridge such as the L298N
 
-## How to use example
+### Wiring
 
-Follow detailed instructions provided specifically for this example.
+| ESP32  | Connect to                      |
+|--------|---------------------------------|
+| GPIO33 | H-bridge `ENA` (remove its jumper) |
+| GPIO18 | H-bridge `IN1`                  |
+| GPIO19 | H-bridge `IN2`                  |
+| GPIO25 | Servo signal                    |
+| GND    | H-bridge, servo and battery grounds |
 
-Select the instructions depending on Espressif chip installed on your development board:
+Power the servo from 5 V, not from the ESP32's 3.3 V pin.
 
-- [ESP32 Getting Started Guide](https://docs.espressif.com/projects/esp-idf/en/stable/get-started/index.html)
-- [ESP32-S2 Getting Started Guide](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s2/get-started/index.html)
+## Getting started
 
+1. Set the Bluetooth address of your controller: `idf.py menuconfig` → **Game controller**.
+2. Build, flash and watch the serial output: `idf.py flash monitor`.
+   Leave the monitor with `Ctrl+]`.
+3. Put the controller in pairing mode. It must not be connected to another device.
 
-## Example folder contents
+Try it first with the wheels off the ground.
 
-The project **hello_world** contains one source file in C language [hello_world_main.c](main/hello_world_main.c). The file is located in folder [main](main).
+Build only with `idf.py`. Running `cmake` or `make` in the project folder leaves
+files there that break the build.
 
-ESP-IDF projects are built using CMake. The project build configuration is contained in `CMakeLists.txt` files that provide set of directives and instructions describing the project's source files and targets (executable, library, or both).
+## Controls
 
-Below is short explanation of remaining files in the project folder.
+| Input                  | Action          |
+|------------------------|-----------------|
+| RT                     | Drive forward   |
+| LT                     | Drive backward  |
+| Right stick left/right | Steer           |
 
-```
-├── CMakeLists.txt
-├── pytest_hello_world.py      Python script used for automated testing
-├── main
-│   ├── CMakeLists.txt
-│   └── hello_world_main.c
-└── README.md                  This is the file you are currently reading
-```
+Both triggers are proportional, and pressing both cancels them out. The motors are
+updated 30 times per second, only when a value changes. Every change of the
+controller input is also printed to the serial console.
 
-For more information on structure and contents of ESP-IDF projects, please refer to Section [Build System](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-guides/build-system.html) of the ESP-IDF Programming Guide.
+## States
 
-## Troubleshooting
+| State               | What happens                                                      |
+|---------------------|-------------------------------------------------------------------|
+| `WaitingConnection` | Looks for the controller every 10 seconds                         |
+| `Connecting`        | Pairs, giving up after 30 seconds                                 |
+| `Connected`         | Drives the car from the controller                                |
+| `LowPower`          | After 3 minutes without a controller: looks less often, servo released |
 
-* Program upload failure
+In `LowPower` the wait between scans starts at 30 seconds and doubles up to
+10 minutes. A paired controller can still connect by itself at any time. Press
+reset to search right away.
 
-    * Hardware connection is not correct: run `idf.py -p PORT monitor`, and reboot your board to see if there are any output logs.
-    * The baud rate for downloading is too high: lower your baud rate in the `menuconfig` menu, and try again.
+Without a connected controller the drive motor is stopped.
 
-## Technical support and feedback
+## Configuration
 
-Please use the following feedback channels:
+All in `idf.py menuconfig`.
 
-* For technical queries, go to the [esp32.com](https://esp32.com/) forum
-* For a feature request or bug report, create a [GitHub issue](https://github.com/espressif/esp-idf/issues)
+| Menu            | Setting                                | Default             |
+|-----------------|----------------------------------------|---------------------|
+| Game controller | Bluetooth address                      | `98:B6:EA:CF:CA:00` |
+| Game controller | Time before low power                  | 180 s               |
+| Game controller | First / longest wait in low power      | 30 s / 600 s        |
+| Car             | Speed / forward / reverse pins         | 33 / 18 / 19        |
+| Car             | Drive PWM frequency                    | 1000 Hz             |
+| Car             | Drive minimum PWM                      | 30 %                |
+| Car             | Servo pin                              | 25                  |
+| Car             | Servo pulse at full left / right       | 500 / 2500 µs       |
 
-We will get back to you as soon as possible.
+- Car drives the wrong way: swap the forward and reverse pins.
+- Steering is mirrored: swap the left and right pulses.
+- Servo buzzes at either end: bring the two pulses closer.
+- Motor hums without turning: raise the minimum PWM.
+
+`sdkconfig` is not committed. To keep a setting in the repository, add it to
+`sdkconfig.defaults`. Note that defaults do not overwrite values already in your
+`sdkconfig`.
+
+## Code layout
+
+| File (in `main/`) | Role                                              |
+|-------------------|---------------------------------------------------|
+| `main.c`          | Startup                                           |
+| `bluetooth.c`     | Bluetooth stack, scanning and pairing             |
+| `controller.c`    | State machine and controller input                |
+| `gamepad.c`       | Decodes input reports into buttons and sticks     |
+| `car.c`           | Maps the input to the motors, 30 times per second |
+| `drive.c`         | Drive motor                                       |
+| `steering.c`      | Steering servo                                    |
+
+## Known limitations
+
+- If the controller's battery dies or it goes out of range, the car can keep its
+  last command for about 20 seconds, until the Bluetooth link times out.
+- `LowPower` only reduces scanning and releases the servo. The ESP32 does not sleep.
