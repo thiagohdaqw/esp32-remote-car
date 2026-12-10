@@ -16,6 +16,7 @@
 #include "esp_hidh_gattc.h"
 #include "bluetooth.h"
 #include "controller.h"
+#include "gamepad.h"
 
 #define SCAN_PERIOD      pdMS_TO_TICKS(10000)
 #define CONNECT_TIMEOUT  pdMS_TO_TICKS(30000)
@@ -30,7 +31,10 @@ static portMUX_TYPE s_state_lock = portMUX_INITIALIZER_UNLOCKED;
 static controller_state_t s_state = CONTROLLER_WAITING_CONNECTION;
 static TaskHandle_t s_task;
 
-/* Last value of each report, to print only what changes */
+/* Last decoded input, to print only what changes */
+static gamepad_state_t s_gamepad;
+
+/* Same for reports we cannot decode, which are printed as raw bytes */
 static struct {
     bool used;
     uint8_t id;
@@ -111,10 +115,19 @@ static bool report_changed(uint8_t id, const uint8_t *data, uint16_t len)
 
 static void print_input(const esp_hidh_event_data_t *param)
 {
+    gamepad_state_t state = s_gamepad;
+
+    if (gamepad_parse(param->input.report_id, param->input.data, param->input.length, &state)) {
+        if (!gamepad_equal(&state, &s_gamepad)) {
+            s_gamepad = state;
+            gamepad_print(&state);
+        }
+        return;
+    }
     if (!report_changed(param->input.report_id, param->input.data, param->input.length)) {
         return;
     }
-    printf("[input] %-8s id %3u:", esp_hid_usage_str(param->input.usage), param->input.report_id);
+    printf("[raw] %-8s id %3u:", esp_hid_usage_str(param->input.usage), param->input.report_id);
     for (int i = 0; i < param->input.length; i++) {
         printf(" %02x", param->input.data[i]);
     }
@@ -138,6 +151,7 @@ static void hidh_cb(void *arg, esp_event_base_t base, int32_t id, void *event_da
             printf("Connected to %s\n", name ? name : "(unknown)");
             esp_hidh_dev_dump(param->open.dev, stdout);
             memset(s_reports, 0, sizeof(s_reports));
+            s_gamepad = (gamepad_state_t){0};
             set_state(CONTROLLER_CONNECTED);
         }
         break;
