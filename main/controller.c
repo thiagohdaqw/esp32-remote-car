@@ -18,7 +18,6 @@
 #include "esp_hidh_gattc.h"
 #include "bluetooth.h"
 #include "controller.h"
-#include "gamepad.h"
 
 #define SCAN_PERIOD      pdMS_TO_TICKS(10000)
 #define CONNECT_TIMEOUT  pdMS_TO_TICKS(30000)
@@ -33,7 +32,7 @@ static portMUX_TYPE s_state_lock = portMUX_INITIALIZER_UNLOCKED;
 static controller_state_t s_state = CONTROLLER_WAITING_CONNECTION;
 static TaskHandle_t s_task;
 
-/* Last decoded input, to print only what changes */
+/* Latest controller input, guarded by s_state_lock */
 static gamepad_state_t s_gamepad;
 
 /* Same for reports we cannot decode, which are printed as raw bytes */
@@ -88,6 +87,25 @@ static bool transition(controller_state_t from, controller_state_t to)
     return ok;
 }
 
+gamepad_state_t controller_get_gamepad(void)
+{
+    gamepad_state_t gamepad = {0};
+
+    taskENTER_CRITICAL(&s_state_lock);
+    if (s_state == CONTROLLER_CONNECTED) {
+        gamepad = s_gamepad;
+    }
+    taskEXIT_CRITICAL(&s_state_lock);
+    return gamepad;
+}
+
+static void save_gamepad(const gamepad_state_t *gamepad)
+{
+    taskENTER_CRITICAL(&s_state_lock);
+    s_gamepad = *gamepad;
+    taskEXIT_CRITICAL(&s_state_lock);
+}
+
 static bool parse_address(const char *text, esp_bd_addr_t address)
 {
     unsigned int b[6];
@@ -136,7 +154,7 @@ static void print_input(const esp_hidh_event_data_t *param)
 
     if (gamepad_parse(param->input.report_id, param->input.data, param->input.length, &state)) {
         if (!gamepad_equal(&state, &s_gamepad)) {
-            s_gamepad = state;
+            save_gamepad(&state);
             gamepad_print(&state);
         }
         return;
@@ -168,7 +186,7 @@ static void hidh_cb(void *arg, esp_event_base_t base, int32_t id, void *event_da
             printf("Connected to %s\n", name ? name : "(unknown)");
             esp_hidh_dev_dump(param->open.dev, stdout);
             memset(s_reports, 0, sizeof(s_reports));
-            s_gamepad = (gamepad_state_t){0};
+            save_gamepad(&(gamepad_state_t){0});
             set_state(CONTROLLER_CONNECTED);
         }
         break;

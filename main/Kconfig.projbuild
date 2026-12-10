@@ -7,3 +7,47 @@ menu "Game controller"
             Only this device is connected to. Format: XX:XX:XX:XX:XX:XX
 
 endmenu
+
+menu "Car"
+
+    config CAR_DRIVE_PWM_GPIO
+        int "Drive motor speed pin (H-bridge ENA)"
+        range 0 33
+        default 33
+
+    config CAR_DRIVE_FORWARD_GPIO
+        int "Drive motor forward pin (H-bridge IN1)"
+        range 0 33
+        default 18
+        help
+            Swap with the reverse pin if the car moves the wrong way.
+
+    config CAR_DRIVE_REVERSE_GPIO
+        int "Drive motor reverse pin (H-bridge IN2)"
+        range 0 33
+        default 19
+
+    config CAR_DRIVE_PWM_HZ
+        int "Drive motor PWM frequency (Hz)"
+        range 100 20000
+        default 1000
+
+    config CAR_STEERING_GPIO
+        int "Steering servo signal pin"
+        range 0 33
+        default 25
+
+    config CAR_STEERING_LEFT_US
+        int "Servo pulse at full left (microseconds)"
+        range 400 2600
+        default 500
+        help
+            Swap with the right value if the steering is mirrored. Bring the
+            two closer if the servo buzzes or strains at the ends.
+
+    config CAR_STEERING_RIGHT_US
+        int "Servo pulse at full right (microseconds)"
+        range 400 2600
+        default 2500
+
+endmenu
