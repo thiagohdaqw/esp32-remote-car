@@ -17,9 +17,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
-#include "esp_gattc_api.h"
 #include "esp_hidh.h"
-#include "esp_hidh_gattc.h"
 #include "bluetooth.h"
 #include "controller.h"
 
@@ -233,10 +231,8 @@ static void hidh_cb(void *arg, esp_event_base_t base, int32_t id, void *event_da
 /* `from` is the waiting state we are scanning in */
 static void scan_and_connect(controller_state_t from)
 {
-    bluetooth_device_t device;
-
     printf("Looking for the controller " ESP_BD_ADDR_STR "...\n", ESP_BD_ADDR_HEX(s_address));
-    if (!bluetooth_find(s_address, &device)) {
+    if (!bluetooth_find(s_address)) {
         printf("Controller not found. Is it in pairing mode?\n");
         return;
     }
@@ -244,10 +240,10 @@ static void scan_and_connect(controller_state_t from)
     if (!transition(from, CONTROLLER_CONNECTING)) {
         return;
     }
-    printf("Found it over %s, pairing...\n", device.transport == ESP_HID_TRANSPORT_BLE ? "BLE" : "Classic");
+    printf("Found it, pairing...\n");
 
-    /* Blocks for BLE; returns at once for Classic. The result arrives in hidh_cb. */
-    if (esp_hidh_dev_open(s_address, device.transport, device.ble_addr_type) == NULL) {
+    /* Returns at once; the result arrives in hidh_cb */
+    if (esp_hidh_dev_open(s_address, ESP_HID_TRANSPORT_BT, 0) == NULL) {
         transition(CONTROLLER_CONNECTING, CONTROLLER_WAITING_CONNECTION);
     }
 }
@@ -303,7 +299,6 @@ void controller_start(void)
         abort();
     }
 
-    ESP_ERROR_CHECK(esp_ble_gattc_register_callback(esp_hidh_gattc_event_handler));
     esp_hidh_config_t config = {
         .callback = hidh_cb,
         .event_stack_size = 4096,
