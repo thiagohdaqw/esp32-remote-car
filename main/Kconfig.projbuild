@@ -32,6 +32,14 @@ menu "Car"
         range 100 20000
         default 1000
 
+    config CAR_DRIVE_MIN_DUTY
+        int "Drive motor minimum PWM (percent)"
+        range 0 100
+        default 30
+        help
+            Lowest duty cycle sent while moving, as the motor stalls below it.
+            The trigger travel is spread from this value up to 100%.
+
     config CAR_STEERING_GPIO
         int "Steering servo signal pin"
         range 0 33

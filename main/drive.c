@@ -10,6 +10,17 @@
 #define DUTY_RES  LEDC_TIMER_10_BIT
 #define DUTY_MAX  (1 << 10)
 
+/* Maps a speed of 1..100 onto the duty range where the motor actually turns */
+static int duty_for(int speed)
+{
+    if (speed == 0) {
+        return 0;
+    }
+    int percent_x100 = CONFIG_CAR_DRIVE_MIN_DUTY * 100 + abs(speed) * (100 - CONFIG_CAR_DRIVE_MIN_DUTY);
+
+    return percent_x100 * DUTY_MAX / 10000;
+}
+
 static void set_duty(int duty)
 {
     ESP_ERROR_CHECK(ledc_set_duty(MODE, CHANNEL, duty));
@@ -60,5 +71,5 @@ void drive_set(int speed)
         ESP_ERROR_CHECK(gpio_set_level(CONFIG_CAR_DRIVE_REVERSE_GPIO, next < 0));
         direction = next;
     }
-    set_duty(abs(speed) * DUTY_MAX / 100);
+    set_duty(duty_for(speed));
 }
