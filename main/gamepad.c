@@ -131,6 +131,9 @@ gamepad_type_t gamepad_identify(uint16_t vendor_id, uint16_t product_id)
     if (vendor_id == 0x054c && (product_id == 0x05c4 || product_id == 0x09cc)) {
         return GAMEPAD_TYPE_PS4;
     }
+    if (vendor_id == 0x054c && (product_id == 0x0ce6 || product_id == 0x0df2)) {  /* DualSense, DualSense Edge */
+        return GAMEPAD_TYPE_PS5;
+    }
     return GAMEPAD_TYPE_UNKNOWN;
 }
 
@@ -142,7 +145,7 @@ bool gamepad_parse(gamepad_type_t type, uint8_t report_id, const uint8_t *data, 
         state->buttons = (state->buttons & ~GAMEPAD_HOME) | ((data[0] & 1) ? GAMEPAD_HOME : 0);
     } else if (type == GAMEPAD_TYPE_SWITCH && report_id == 0x3F && len == 11) {
         parse_switch(data, state);
-    } else if (type == GAMEPAD_TYPE_PS4 && report_id == 1 && len >= 9) {
+    } else if ((type == GAMEPAD_TYPE_PS4 || type == GAMEPAD_TYPE_PS5) && report_id == 1 && len >= 9) {
         parse_ps4(data, state);
     } else {
         return false;

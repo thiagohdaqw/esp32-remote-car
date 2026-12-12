@@ -7,7 +7,8 @@ on an H-bridge moves the car forward and backward.
 
 - ESP32 board (ESP-IDF v6.1.1)
 - A Bluetooth Classic gamepad: Xbox Wireless Controller (`045e:02e0`), Switch Pro
-  Controller (`057e:2009`) or PlayStation 4 DualShock 4 (`054c:05c4`, `054c:09cc`).
+  Controller (`057e:2009`), PlayStation 4 DualShock 4 (`054c:05c4`, `054c:09cc`) or
+  PlayStation 5 DualSense (`054c:0ce6`, `054c:0df2`).
   PlayStation 2 controllers have no Bluetooth and do not work.
 - Steering servo, 180 degrees
 - DC motor with an H-bridge such as the L298N
