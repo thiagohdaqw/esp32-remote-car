@@ -33,6 +33,8 @@ Power the servo from 5 V, not from the ESP32's 3.3 V pin.
    States and input are printed only with **Debug mode** on in `menuconfig`.
    Leave the monitor with `Ctrl+]`.
 3. Put the controller in pairing mode. It must not be connected to another device.
+   It shakes for 2 seconds once connected.
+   A GameSir T4 Pro shook only in Switch mode (on/off triggers), not in Android mode.
 
 Try it first with the wheels off the ground.
 
@@ -78,6 +80,7 @@ All in `idf.py menuconfig`.
 | (top level)     | Debug mode: print states and input     | off                 |
 | Game controller | Bluetooth address                      | `98:B6:EA:CF:CA:00` |
 | Game controller | Use other supported controllers        | on                  |
+| Game controller | Shake on connection (0 disables)       | 2000 ms             |
 | Game controller | Time before low power                  | 180 s               |
 | Game controller | Deep sleep in low power / time awake   | on / 15 s           |
 | Game controller | First / longest wait in low power      | 30 s / 600 s        |
@@ -106,6 +109,7 @@ All in `idf.py menuconfig`.
 | `controller.c`    | State machine                                     |
 | `hid_link.c`      | HID connection to the controller                  |
 | `input.c`         | Latest controller input                           |
+| `rumble.c`        | Shakes the controller                             |
 | `gamepad.c`       | Decodes input reports into buttons and sticks     |
 | `power.c`         | Deep sleep                                        |
 | `car.c`           | Maps the input to the motors, 30 times per second |

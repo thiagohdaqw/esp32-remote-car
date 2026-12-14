@@ -19,6 +19,13 @@ menu "Game controller"
         help
             Any supported gamepad in pairing mode nearby can then drive the car.
 
+    config CONTROLLER_RUMBLE_MS
+        int "Shake the controller when it connects, for this long (milliseconds)"
+        range 0 2500
+        default 2000
+        help
+            0 disables it.
+
     config CONTROLLER_LOW_POWER_AFTER_S
         int "Enter low power after this long without a controller (seconds)"
         range 10 3600

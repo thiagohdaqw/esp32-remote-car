@@ -9,6 +9,7 @@
 #include "bluetooth.h"
 #include "hid_link.h"
 #include "input.h"
+#include "rumble.h"
 
 static const char *TAG = "hid_link";
 
@@ -24,7 +25,8 @@ static void on_open(esp_hidh_dev_t *dev)
     bool preferred = address && memcmp(address, s_preferred, sizeof(s_preferred)) == 0;
 
     if (s_dev != NULL || !(preferred || (s_accept_other && type != GAMEPAD_TYPE_UNKNOWN))) {
-        ESP_LOGW(TAG, "Rejecting a device: not the controller or not a supported model");
+        ESP_LOGW(TAG, "Rejecting a device (%04x:%04x): not the controller or not a supported model",
+                 esp_hidh_dev_vendor_id_get(dev), esp_hidh_dev_product_id_get(dev));
         if (address && type == GAMEPAD_TYPE_UNKNOWN) {
             bluetooth_ignore(address);
         }
@@ -43,6 +45,7 @@ static void on_open(esp_hidh_dev_t *dev)
     input_reset(type);  /* before anyone can read it as connected */
     s_dev = dev;
     s_events.opened();
+    rumble_play(dev, type);
 }
 
 static void hidh_cb(void *arg, esp_event_base_t base, int32_t id, void *event_data)
@@ -83,6 +86,8 @@ void hid_link_init(const esp_bd_addr_t preferred, bool accept_other, const hid_l
     memcpy(s_preferred, preferred, sizeof(s_preferred));
     s_accept_other = accept_other;
     s_events = *events;
+
+    rumble_init();
 
     esp_hidh_config_t config = {
         .callback = hidh_cb,

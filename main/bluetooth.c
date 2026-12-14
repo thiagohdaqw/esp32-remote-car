@@ -48,6 +48,8 @@ static void classic_gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *p
 {
     switch (event) {
     case ESP_BT_GAP_DISC_RES_EVT:
+        ESP_LOGD(TAG, "Seen " ESP_BD_ADDR_STR "%s", ESP_BD_ADDR_HEX(param->disc_res.bda),
+                 is_gamepad(param) ? ", a gamepad" : "");
         if (is_new_match(param->disc_res.bda)) {
             s_found = true;
             esp_bt_gap_cancel_discovery();

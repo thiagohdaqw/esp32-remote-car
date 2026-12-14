@@ -30,7 +30,7 @@ typedef enum {
     GAMEPAD_TYPE_XBOX,    /* Xbox Wireless Controller */
     GAMEPAD_TYPE_SWITCH,  /* Switch Pro Controller */
     GAMEPAD_TYPE_PS4,     /* DualShock 4 */
-    GAMEPAD_TYPE_PS5,     /* DualSense: its simple report matches the DualShock 4 */
+    GAMEPAD_TYPE_PS5,     /* DualSense */
 } gamepad_type_t;
 
 typedef struct {
