@@ -56,6 +56,9 @@ controller input is printed to the serial console in debug mode.
 
 ## Phone app
 
+The Android app is in [`android/`](android/README.md), with its own README. It finds the car by
+its Bluetooth name, pairs and drives it with two sliders.
+
 - A connected controller has priority over the phone.
 - While a phone is connected the car does not search for a controller and does not
   enter low power. A controller already paired can still connect by itself.

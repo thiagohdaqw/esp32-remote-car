@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Car Remote</string>
+    <!-- Must equal CONFIG_CAR_BT_NAME in the car's menuconfig -->
+    <string name="car_name" translatable="false">ESP32 Car</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="front">▲</string>
+    <string name="back">▼</string>
+    <string name="left">◀</string>
+    <string name="right">▶</string>
+    <string name="drive">Drive forward and backward</string>
+    <string name="steer">Steer left and right</string>
+    <string name="not_connected">Not connected</string>
+    <string name="searching">Searching for the car…</string>
+    <string name="pairing">Pairing… accept the request on the phone</string>
+    <string name="connecting">Connecting…</string>
+    <string name="connected">Connected</string>
+    <string name="paired">Paired. Tap Connect.</string>
+    <string name="not_found">Car not found. Is it on? Press its reset button and try again.</string>
+    <string name="pairing_failed">Pairing failed. Try again.</string>
+    <string name="connection_failed">Could not connect. If it keeps failing, forget the car in Bluetooth settings.</string>
+    <string name="connection_lost">Connection lost</string>
+    <string name="permission_needed">Allow Bluetooth for this app to find the car</string>
+    <string name="bluetooth_off">Turn Bluetooth on and tap Connect again</string>
+    <string name="search_failed">Could not search. Check that Bluetooth (and location on Android 11 or older) is on.</string>
+</resources>

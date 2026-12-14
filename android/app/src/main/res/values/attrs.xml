@@ -1,0 +1,6 @@
+<resources>
+    <declare-styleable name="SliderView">
+        <attr name="negativeLabel" format="string" />
+        <attr name="positiveLabel" format="string" />
+    </declare-styleable>
+</resources>
