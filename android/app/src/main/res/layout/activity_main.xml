@@ -23,6 +23,12 @@
             android:textSize="18sp" />
 
         <Button
+            android:id="@+id/logs"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/logs" />
+
+        <Button
             android:id="@+id/connect"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -48,10 +54,13 @@
             app:negativeLabel="@string/back"
             app:positiveLabel="@string/front" />
 
-        <Space
+        <com.example.carremote.LogView
+            android:id="@+id/log"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1" />
+            android:layout_marginHorizontal="12dp"
+            android:layout_weight="1"
+            android:visibility="invisible" />
 
         <com.example.carremote.SliderView
             android:id="@+id/steer"

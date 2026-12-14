@@ -26,6 +26,9 @@ The sliders spring back to the middle. The car stops when you release them, leav
 If it is not found, press reset on the car: it sleeps after 3 minutes without a
 controller or phone.
 
+**Logs** shows the app's latest events between the sliders: searching, connecting, errors and
+each new command sent. They are also in `adb logcat -s CarRemote`.
+
 ## Protocol
 
 The app sends `drive,steer\n` every 50 ms, both from -100 to 100 (positive is forward and right).

@@ -3,6 +3,7 @@
     <!-- Must equal CONFIG_CAR_BT_NAME in the car's menuconfig -->
     <string name="car_name" translatable="false">ESP32 Car</string>
     <string name="connect">Connect</string>
+    <string name="logs">Logs</string>
     <string name="disconnect">Disconnect</string>
     <string name="front">▲</string>
     <string name="back">▼</string>

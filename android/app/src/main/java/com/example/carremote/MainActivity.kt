@@ -13,6 +13,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.TextView
 
@@ -43,6 +44,11 @@ class MainActivity : Activity() {
         drive.onChange = ::sendControls
         steer.onChange = ::sendControls
 
+        val log = findViewById<View>(R.id.log)
+        findViewById<Button>(R.id.logs).setOnClickListener {
+            log.visibility = if (log.visibility == View.VISIBLE) View.INVISIBLE else View.VISIBLE
+        }
+
         connectButton.setOnClickListener {
             if (connection != null || searching) disconnect(R.string.not_connected) else findCar()
         }
@@ -58,6 +64,11 @@ class MainActivity : Activity() {
         } else {
             registerReceiver(receiver, filter)
         }
+    }
+
+    private fun showStatus(message: Int) {
+        status.setText(message)
+        AppLog.add(getString(message))
     }
 
     override fun onStart() {
@@ -89,7 +100,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, asked: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(code, asked, results)
-        if (hasPermissions()) findCar() else status.setText(R.string.permission_needed)
+        if (hasPermissions()) findCar() else showStatus(R.string.permission_needed)
     }
 
     /** Uses the car already paired, otherwise searches for it. */
@@ -100,7 +111,7 @@ class MainActivity : Activity() {
             return
         }
         if (!bluetooth.isEnabled) {
-            status.setText(R.string.bluetooth_off)
+            showStatus(R.string.bluetooth_off)
             startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
             return
         }
@@ -112,7 +123,7 @@ class MainActivity : Activity() {
         car = null
         bluetooth.cancelDiscovery()
         searching = bluetooth.startDiscovery()
-        status.setText(if (searching) R.string.searching else R.string.search_failed)
+        showStatus(if (searching) R.string.searching else R.string.search_failed)
         if (searching) connectButton.setText(R.string.disconnect)
     }
 
@@ -128,7 +139,7 @@ class MainActivity : Activity() {
             } else if (searching && car == null && device.name == getString(R.string.car_name)) {
                 car = device
                 adapter?.cancelDiscovery() // searching slows down pairing
-                status.setText(R.string.pairing)
+                showStatus(R.string.pairing)
                 if (!device.createBond()) disconnect(R.string.pairing_failed)
             }
         }
@@ -140,7 +151,7 @@ class MainActivity : Activity() {
             BluetoothDevice.BOND_BONDED -> {
                 car = null
                 searching = false
-                if (visible) connect(device) else status.setText(R.string.paired)
+                if (visible) connect(device) else showStatus(R.string.paired)
             }
             BluetoothDevice.BOND_NONE -> disconnect(R.string.pairing_failed)
         }
@@ -157,14 +168,14 @@ class MainActivity : Activity() {
     private fun connect(device: BluetoothDevice) {
         searching = false
         adapter?.cancelDiscovery()
-        status.setText(R.string.connecting)
+        showStatus(R.string.connecting)
         connectButton.setText(R.string.disconnect)
 
         lateinit var link: CarConnection
         link = CarConnection(
             device,
             onConnected = {
-                runOnUiThread { if (connection === link) status.setText(R.string.connected) }
+                runOnUiThread { if (connection === link) showStatus(R.string.connected) }
             },
             onClosed = { wasConnected ->
                 runOnUiThread {
@@ -187,7 +198,7 @@ class MainActivity : Activity() {
         if (hasPermissions()) adapter?.cancelDiscovery()
         connection?.close()
         connection = null
-        status.setText(message)
+        showStatus(message)
         connectButton.setText(R.string.connect)
     }
 

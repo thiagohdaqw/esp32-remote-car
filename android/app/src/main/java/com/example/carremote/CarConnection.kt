@@ -32,12 +32,19 @@ class CarConnection(
                 val link = connect()
                 connected = true
                 if (!closed) onConnected()
+                var last = ""
                 while (!closed) {
-                    link.outputStream.write("$drive,$steer\n".toByteArray())
+                    val command = "$drive,$steer"
+                    link.outputStream.write("$command\n".toByteArray())
+                    // The same command repeats, so only what differs is logged
+                    if (command != last) {
+                        last = command
+                        AppLog.add("Sent $command")
+                    }
                     Thread.sleep(SEND_EVERY_MS)
                 }
-            } catch (_: IOException) {
-                // Reported below
+            } catch (e: IOException) {
+                if (!closed) AppLog.add("Link error: ${e.message}")
             } finally {
                 closeSocket()
                 if (!closed) onClosed(connected)
@@ -62,6 +69,7 @@ class CarConnection(
                 return link
             } catch (e: IOException) {
                 closeSocket()
+                AppLog.add("Attempt $attempt failed: ${e.message}")
                 if (closed || attempt++ == ATTEMPTS) throw e
                 Thread.sleep(1000)
             }
