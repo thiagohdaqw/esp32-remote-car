@@ -9,8 +9,11 @@ void bluetooth_init(void);
 /* Turns Bluetooth off, as required before sleeping. */
 void bluetooth_shutdown(void);
 
-/* Accepts connections started by the remote side, such as a paired controller reconnecting. */
-void bluetooth_allow_connections(void);
+/*
+ * Accepts connections started by the remote side, such as a paired controller
+ * reconnecting. With `discoverable`, a phone searching for the car also sees it.
+ */
+void bluetooth_allow_connections(bool discoverable);
 
 /*
  * Searches for `preferred`, blocking until it is seen or the inquiry ends (about

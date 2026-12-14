@@ -8,3 +8,5 @@ CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
 # HID host, for the game controller
 CONFIG_BT_HID_ENABLED=y
 CONFIG_BT_HID_HOST_ENABLED=y
+# Serial port, for the phone app
+CONFIG_BT_SPP_ENABLED=y

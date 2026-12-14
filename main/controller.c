@@ -8,6 +8,7 @@
  *       +--nothing for a while--> LowPower --found--> Connecting
  *
  * A paired controller can also connect by itself from any of the waiting states.
+ * While a phone is connected there is no searching and no low power.
  */
 
 #include "app_log.h"
@@ -22,6 +23,7 @@
 #include "controller.h"
 #include "hid_link.h"
 #include "input.h"
+#include "phone_link.h"
 #include "power.h"
 
 #define SCAN_PERIOD      pdMS_TO_TICKS(10000)
@@ -152,6 +154,17 @@ static void on_closed(void)
     set_state(CONTROLLER_WAITING_CONNECTION);
 }
 
+/* A phone connected or left: either way the car is in use */
+static void on_phone_changed(void)
+{
+    TickType_t now = xTaskGetTickCount();
+
+    taskENTER_CRITICAL(&s_state_lock);
+    s_idle_since = now;
+    taskEXIT_CRITICAL(&s_state_lock);
+    xTaskNotifyGive(s_task);
+}
+
 /* `from` is the waiting state we are scanning in */
 static void scan_and_connect(controller_state_t from)
 {
@@ -202,6 +215,17 @@ static void controller_task(void *arg)
     ESP_LOGD(TAG, "State: %s", state_name(s_state));
     while (true) {
         controller_state_t state = controller_get_state();
+
+        /* Searching would stall the phone's commands, and sleeping would drop it */
+        if (phone_link_connected() &&
+            (state == CONTROLLER_WAITING_CONNECTION || state == CONTROLLER_LOW_POWER)) {
+            backoff = BACKOFF_MIN;
+            s_sleep_s = 0;
+            s_search_after_wake = false;
+            transition(CONTROLLER_LOW_POWER, CONTROLLER_WAITING_CONNECTION);
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+            continue;
+        }
 
         switch (state) {
         case CONTROLLER_WAITING_CONNECTION:
@@ -271,5 +295,6 @@ void controller_start(void)
     /* Create the task before accepting connections, as state changes notify it */
     BaseType_t created = xTaskCreate(controller_task, "controller", 6 * 1024, NULL, 2, &s_task);
     ESP_ERROR_CHECK(created == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
-    bluetooth_allow_connections();
+    bluetooth_allow_connections(true);
+    phone_link_init(on_phone_changed);
 }

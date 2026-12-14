@@ -62,6 +62,13 @@ endmenu
 
 menu "Car"
 
+    config CAR_BT_NAME
+        string "Bluetooth name of the car"
+        default "ESP32 Car"
+        help
+            What the phone app looks for. Keep it equal to car_name in the
+            app's strings.xml.
+
     config CAR_DRIVE_PWM_GPIO
         int "Drive motor speed pin (H-bridge ENA)"
         range 0 33

@@ -112,6 +112,7 @@ void bluetooth_init(void)
 
     ESP_ERROR_CHECK(esp_bt_gap_register_callback(classic_gap_cb));
     configure_pairing();
+    ESP_ERROR_CHECK(esp_bt_gap_set_device_name(CONFIG_CAR_BT_NAME));
 }
 
 void bluetooth_shutdown(void)
@@ -123,9 +124,11 @@ void bluetooth_shutdown(void)
     esp_bt_controller_deinit();
 }
 
-void bluetooth_allow_connections(void)
+void bluetooth_allow_connections(bool discoverable)
 {
-    ESP_ERROR_CHECK(esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_NON_DISCOVERABLE));
+    ESP_ERROR_CHECK(esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE,
+                                             discoverable ? ESP_BT_GENERAL_DISCOVERABLE
+                                                          : ESP_BT_NON_DISCOVERABLE));
 }
 
 void bluetooth_ignore(const esp_bd_addr_t address)

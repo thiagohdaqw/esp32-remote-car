@@ -9,7 +9,7 @@ typedef enum {
     CONTROLLER_LOW_POWER,           /* no controller for a while: looking less often */
 } controller_state_t;
 
-/* Starts the HID host and the controller state machine. Call after bluetooth_init(). */
+/* Starts the HID host, the phone link and the controller state machine. Call after bluetooth_init(). */
 void controller_start(void);
 
 /* Safe from any task. */

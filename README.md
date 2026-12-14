@@ -1,6 +1,6 @@
 # ESP32 remote control car
 
-Drives a small car from a Bluetooth game controller. A servo steers, and a DC motor
+Drives a small car from a Bluetooth game controller or an Android phone. A servo steers, and a DC motor
 on an H-bridge moves the car forward and backward.
 
 ## Hardware
@@ -54,6 +54,15 @@ is ramped, while slowing down and stopping are immediate. The motors are
 updated 30 times per second, only when a value changes. Every change of the
 controller input is printed to the serial console in debug mode.
 
+## Phone app
+
+- A connected controller has priority over the phone.
+- While a phone is connected the car does not search for a controller and does not
+  enter low power. A controller already paired can still connect by itself.
+- One phone at a time. The car stops after 500 ms without a command.
+- Without a phone connected, the car is visible to Bluetooth devices nearby, and
+  any of them can pair and drive it.
+
 ## States
 
 | State               | What happens                                                      |
@@ -69,7 +78,7 @@ it sleeps: **press reset to search right away**. The serial monitor is silent
 during sleep. With deep sleep turned off, the ESP32 stays awake, only searching
 less often, and a paired controller can connect at any time.
 
-Without a connected controller the drive motor is stopped.
+Without a connected controller or phone the drive motor is stopped.
 
 ## Configuration
 
@@ -84,6 +93,7 @@ All in `idf.py menuconfig`.
 | Game controller | Time before low power                  | 180 s               |
 | Game controller | Deep sleep in low power / time awake   | on / 15 s           |
 | Game controller | First / longest wait in low power      | 30 s / 600 s        |
+| Car             | Bluetooth name (also in the app)       | `ESP32 Car`         |
 | Car             | Speed / forward / reverse pins         | 33 / 18 / 19        |
 | Car             | Drive PWM frequency                    | 1000 Hz             |
 | Car             | Drive minimum PWM                      | 30 %                |
@@ -107,6 +117,7 @@ All in `idf.py menuconfig`.
 | `main.c`          | Startup                                           |
 | `bluetooth.c`     | Classic Bluetooth stack, search and pairing       |
 | `controller.c`    | State machine                                     |
+| `phone_link.c`    | Serial connection from the phone app              |
 | `hid_link.c`      | HID connection to the controller                  |
 | `input.c`         | Latest controller input                           |
 | `rumble.c`        | Shakes the controller                             |

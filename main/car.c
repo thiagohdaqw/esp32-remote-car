@@ -6,6 +6,7 @@
 #include "car.h"
 #include "controller.h"
 #include "drive.h"
+#include "phone_link.h"
 #include "steering.h"
 
 #define UPDATE_HZ  30
@@ -59,14 +60,14 @@ static void update_motors(const gamepad_state_t *gamepad)
 }
 
 /* The servo is powered from the first connection until low power. */
-static void update_power(controller_state_t state)
+static void update_power(controller_state_t state, bool connected)
 {
     static bool released = true;
 
-    if (state == CONTROLLER_CONNECTED && released) {
+    if (connected && released) {
         released = false;
         steering_set(0);
-    } else if (state == CONTROLLER_LOW_POWER && !released) {
+    } else if (state == CONTROLLER_LOW_POWER && !connected && !released) {
         released = true;
         steering_release();
     }
@@ -83,8 +84,11 @@ static void car_task(void *arg)
         n = (n + 1) % UPDATE_HZ;
         vTaskDelayUntil(&wake, period);
 
-        update_power(controller_get_state());
-        gamepad_state_t gamepad = controller_get_gamepad();
+        /* The controller has priority over the phone */
+        controller_state_t state = controller_get_state();
+        bool controller = state == CONTROLLER_CONNECTED;
+        update_power(state, controller || phone_link_connected());
+        gamepad_state_t gamepad = controller ? controller_get_gamepad() : phone_link_get_gamepad();
         update_motors(&gamepad);
     }
 }

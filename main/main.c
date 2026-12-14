@@ -7,7 +7,7 @@
 /* ESP_LOGD is also filtered at run time, per tag */
 static void enable_debug_logs(void)
 {
-    static const char *const TAGS[] = {"bluetooth", "controller", "hid_link", "input", "rumble"};
+    static const char *const TAGS[] = {"bluetooth", "controller", "hid_link", "input", "phone_link", "rumble"};
 
     for (size_t i = 0; i < sizeof(TAGS) / sizeof(TAGS[0]); i++) {
         esp_log_level_set(TAGS[i], ESP_LOG_DEBUG);
